@@ -1,0 +1,119 @@
+openapi: 3.1.0
+info:
+  title: Three.js Scene Creator
+  description: Create shareable Three.js scenes from a ChatGPT custom GPT. The viewer renders safe, declarative geometry; it does not execute supplied code.
+  version: 1.0.0
+servers:
+  - url: https://YOUR_PUBLIC_HOST
+    description: Replace with the deployed server URL.
+paths:
+  /api/scenes:
+    post:
+      operationId: createThreeJsScene
+      summary: Create a Three.js scene
+      description: Creates a scene from a title, background color, and a list of basic 3D objects. Return the viewerUrl to the user.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SceneInput'
+      responses:
+        '201':
+          description: The scene was created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Scene'
+        '400':
+          description: Invalid scene description.
+        '401':
+          description: Missing or invalid API key.
+  /api/scenes/{id}:
+    get:
+      operationId: getThreeJsScene
+      summary: Get a scene by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Scene details.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Scene'
+        '404':
+          description: Scene not found or server restarted.
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: API key
+  schemas:
+    Vector3:
+      type: object
+      additionalProperties: false
+      required: [x, y, z]
+      properties:
+        x: { type: number }
+        y: { type: number }
+        z: { type: number }
+    SceneObject:
+      type: object
+      additionalProperties: false
+      required: [type, color]
+      properties:
+        type:
+          type: string
+          enum: [box, sphere, cone, cylinder, torus]
+        color:
+          type: string
+          pattern: '^#[0-9a-fA-F]{6}$'
+        position: { $ref: '#/components/schemas/Vector3' }
+        rotation:
+          allOf:
+            - $ref: '#/components/schemas/Vector3'
+          description: Euler angles in radians.
+        scale: { $ref: '#/components/schemas/Vector3' }
+        size:
+          type: number
+          description: Box edge length.
+        radius:
+          type: number
+          description: Radius for spheres, cones, cylinders, and tori.
+        height:
+          type: number
+          description: Height for cones and cylinders.
+        tube:
+          type: number
+          description: Tube radius for tori.
+    SceneInput:
+      type: object
+      additionalProperties: false
+      required: [title, objects]
+      properties:
+        title:
+          type: string
+          maxLength: 80
+        background:
+          type: string
+          pattern: '^#[0-9a-fA-F]{6}$'
+        objects:
+          type: array
+          maxItems: 50
+          items: { $ref: '#/components/schemas/SceneObject' }
+    Scene:
+      allOf:
+        - $ref: '#/components/schemas/SceneInput'
+        - type: object
+          properties:
+            id: { type: string, format: uuid }
+            viewerUrl: { type: string, format: uri }

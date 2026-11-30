@@ -1,0 +1,16 @@
+{
+  "name": "threejs-chatgpt-action",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "A Three.js scene viewer with an OpenAPI action for ChatGPT custom GPTs.",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  }
+}

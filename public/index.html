@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#151821" />
+    <title>Three.js Scene</title>
+    <style>
+      * { box-sizing: border-box; }
+      html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: #151821; color: #f5f6fa; font: 14px/1.5 system-ui, sans-serif; }
+      canvas { display: block; }
+      .panel { position: fixed; top: 16px; left: 16px; z-index: 1; padding: 12px 16px; border: 1px solid #ffffff20; border-radius: 12px; background: #151821cc; backdrop-filter: blur(8px); }
+      h1 { margin: 0; font-size: 16px; font-weight: 600; }
+      p { margin: 4px 0 0; color: #b7bdca; font-size: 12px; }
+      #status { position: fixed; inset: 0; display: grid; place-items: center; padding: 24px; color: #dce1ec; text-align: center; pointer-events: none; }
+      #status[hidden] { display: none; }
+    </style>
+    <script type="importmap">
+      { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
+    </script>
+  </head>
+  <body>
+    <header class="panel"><h1 id="title">Three.js Scene</h1><p>Drag to orbit · scroll to zoom</p></header>
+    <div id="status">Loading scene…</div>
+    <script type="module">
+      import * as THREE from 'three';
+      import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+      const status = document.querySelector('#status');
+      const params = new URLSearchParams(location.search);
+      let sceneData;
+      try {
+        const id = params.get('scene');
+        if (id) {
+          const response = await fetch(`/api/scenes/${encodeURIComponent(id)}`);
+          if (!response.ok) throw new Error((await response.json()).error || 'Could not load scene.');
+          sceneData = await response.json();
+        } else {
+          sceneData = {
+            title: 'Three.js + ChatGPT', background: '#151821', objects: [
+              { type: 'torus', color: '#6c8cff', position: { x: 0, y: 0.25, z: 0 }, rotation: { x: 0.6, y: 0.4, z: 0 }, radius: 1.15, tube: 0.28 },
+              { type: 'sphere', color: '#ffb86b', position: { x: 0, y: -1.35, z: 0 }, radius: 0.45 },
+              { type: 'box', color: '#a8e6cf', position: { x: -1.8, y: -0.75, z: 0 }, size: 0.8, rotation: { x: 0.3, y: 0.5, z: 0 } }
+            ]
+          };
+        }
+      } catch (error) {
+        status.textContent = error.message;
+        throw error;
+      }
+
+      document.querySelector('#title').textContent = sceneData.title;
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(sceneData.background || '#151821');
+      scene.fog = new THREE.Fog(scene.background, 12, 35);
+      const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 100);
+      camera.position.set(5, 4, 7);
+      const renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+      renderer.setSize(innerWidth, innerHeight);
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      document.body.appendChild(renderer.domElement);
+
+      scene.add(new THREE.HemisphereLight(0xdde8ff, 0x292c3a, 2.2));
+      const keyLight = new THREE.DirectionalLight(0xffffff, 3.2);
+      keyLight.position.set(4, 7, 5);
+      scene.add(keyLight);
+      const grid = new THREE.GridHelper(20, 20, 0x46506a, 0x30374a);
+      grid.position.y = -2;
+      scene.add(grid);
+
+      function geometryFor(object) {
+        const size = object.size || 1;
+        const radius = object.radius || 0.5;
+        switch (object.type) {
+          case 'box': return new THREE.BoxGeometry(size, size, size);
+          case 'sphere': return new THREE.SphereGeometry(radius, 32, 20);
+          case 'cone': return new THREE.ConeGeometry(radius, object.height || 1.5, 32);
+          case 'cylinder': return new THREE.CylinderGeometry(radius, radius, object.height || 1.5, 32);
+          case 'torus': return new THREE.TorusGeometry(radius, object.tube || 0.15, 16, 48);
+          default: return new THREE.BoxGeometry(1, 1, 1);
+        }
+      }
+      for (const item of sceneData.objects || []) {
+        const mesh = new THREE.Mesh(geometryFor(item), new THREE.MeshStandardMaterial({ color: item.color, roughness: 0.42, metalness: 0.08 }));
+        mesh.position.set(item.position.x, item.position.y, item.position.z);
+        mesh.rotation.set(item.rotation.x, item.rotation.y, item.rotation.z);
+        mesh.scale.set(item.scale.x, item.scale.y, item.scale.z);
+        scene.add(mesh);
+      }
+
+      const controls = new OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.target.set(0, 0, 0);
+      status.hidden = true;
+      addEventListener('resize', () => {
+        camera.aspect = innerWidth / innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(innerWidth, innerHeight);
+      });
+      renderer.setAnimationLoop(() => {
+        controls.update();
+        renderer.render(scene, camera);
+      });
+    </script>
+  </body>
+</html>
